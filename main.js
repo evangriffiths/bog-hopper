@@ -1062,7 +1062,9 @@ const audio = (() => {
     midges: 'sounds/midges.wav',  // fly swarm loop, CC0 (freesound #692840)
     sheep: 'sounds/sheep.mp3',    // public domain (Wikimedia Commons)
     oof: 'sounds/oof.mp3',        // CC0 (freesound #528732)
-    splash: 'sounds/splash.mp3',  // CC0 (freesound)
+    splash: 'sounds/splash.mp3',  // CC0 (freesound #506526)
+    cling: 'sounds/cling.mp3',    // CC0 (freesound #538146)
+    stash: 'sounds/stash.mp3',    // CC0 (freesound #822565)
   };
   async function init() {
     if (ac) return;
@@ -1441,10 +1443,12 @@ function checkPickups() {
         pu.mesh.visible = false;
         if (pu.kind === 'spray') {
           S.spray++;
+          audio.play('cling', 0.9);
           showMsg('+1 can of Smidge® 🧴', '', 1.2);
           flashInv('invSpray');
         } else {
           S.cakes++;
+          audio.play('stash', 0.9);
           showMsg('+1 oatcake 🥮', 'press E for a boost', 1.2);
           flashInv('invCake');
         }

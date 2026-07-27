@@ -76,6 +76,8 @@ Caddy terminates TLS and gzips at **boghopper.evangriffiths.org**
 - Sheep: public domain (Wikimedia Commons, "Sheep bleating")
 - Oof: CC0 ([freesound #528732](https://freesound.org/s/528732/))
 - Bog splash: CC0 ([freesound #506526](https://freesound.org/s/506526/))
+- Smidge pickup: CC0 ([freesound #538146](https://freesound.org/s/538146/))
+- Oatcake pickup: CC0 ([freesound #822565](https://freesound.org/s/822565/))
 
 M mutes in-game; the game stays fully playable with sound files absent.
 
