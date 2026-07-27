@@ -1046,7 +1046,94 @@ const S = {
   midgeCenter: new THREE.Vector3(),
   shake: 0,
   overCause: '',
+  musicRate: 1,
 };
+
+// ---------- audio ----------
+// WebAudio throughout: the midge loop and boostable music need gain ramps and
+// playbackRate, and one-shots need overlap. Missing files must never break
+// the game (pure-static hosting stays playable, just silent).
+const audio = (() => {
+  let ac = null, master = null, musicSrc = null, midgeSrc = null, midgeGain = null;
+  const buffers = {};
+  let muted = localStorage.getItem('boghopper_muted') === '1';
+  const files = {
+    music: 'sounds/music.mp3',    // "Achaidh Cheide" — Kevin MacLeod, CC BY 4.0
+    midges: 'sounds/midges.wav',  // fly swarm loop, CC0 (freesound #692840)
+    sheep: 'sounds/sheep.mp3',    // public domain (Wikimedia Commons)
+    oof: 'sounds/oof.mp3',        // CC0 (freesound #528732)
+    splash: 'sounds/splash.mp3',  // CC0 (freesound)
+  };
+  async function init() {
+    if (ac) return;
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : 1;
+    master.connect(ac.destination);
+    await Promise.all(Object.entries(files).map(async ([k, url]) => {
+      try {
+        const data = await fetch(url).then(r => r.arrayBuffer());
+        buffers[k] = await ac.decodeAudioData(data);
+      } catch { /* silent */ }
+    }));
+  }
+  function play(name, vol = 0.8) {
+    if (!ac || !buffers[name] || muted) return;
+    const src = ac.createBufferSource();
+    src.buffer = buffers[name];
+    const g = ac.createGain();
+    g.gain.value = vol;
+    src.connect(g).connect(master);
+    src.start();
+  }
+  function startMusic() {
+    if (!ac || !buffers.music || musicSrc) return;
+    musicSrc = ac.createBufferSource();
+    musicSrc.buffer = buffers.music;
+    musicSrc.loop = true;
+    const g = ac.createGain();
+    g.gain.value = 0.32;
+    musicSrc.connect(g).connect(master);
+    musicSrc.start();
+  }
+  function musicRate(r) {
+    if (musicSrc) musicSrc.playbackRate.setTargetAtTime(r, ac.currentTime, 0.25);
+  }
+  function midges(on) {
+    if (!ac || !buffers.midges) return;
+    if (on && !midgeSrc) {
+      midgeSrc = ac.createBufferSource();
+      midgeSrc.buffer = buffers.midges;
+      midgeSrc.loop = true;
+      midgeGain = ac.createGain();
+      midgeGain.gain.setValueAtTime(0.0001, ac.currentTime);
+      midgeGain.gain.exponentialRampToValueAtTime(0.5, ac.currentTime + 0.4);
+      midgeSrc.connect(midgeGain).connect(master);
+      midgeSrc.start();
+    } else if (!on && midgeSrc) {
+      const src = midgeSrc, g = midgeGain;
+      midgeSrc = null; midgeGain = null;
+      g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.12);
+      setTimeout(() => { try { src.stop(); } catch {} }, 600);
+    }
+  }
+  function toggleMute() {
+    muted = !muted;
+    localStorage.setItem('boghopper_muted', muted ? '1' : '0');
+    if (master) master.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, 0.02);
+    return muted;
+  }
+  // browsers gate audio behind a user gesture — call from the start button
+  async function unlock() {
+    try {
+      await init();
+      if (ac.state === 'suspended') await ac.resume();
+      startMusic();
+    } catch { /* silent */ }
+  }
+  return { play, musicRate, midges, toggleMute, unlock };
+})();
+window.__audio = audio;
 
 // ---------- usage beacons (no-op on pure static hosting) ----------
 function track(type, dist) {
@@ -1156,6 +1243,9 @@ window.addEventListener('keydown', (e) => {
     case 'ArrowUp': case 'KeyW': case 'Space': tryJump(); break;
     case 'KeyS': case 'ArrowDown': useSpray(); break;
     case 'KeyE': eatCake(); break;
+    case 'KeyM':
+      showMsg(audio.toggleMute() ? 'Sound off 🔇' : 'Sound on 🔊', '', 1.2);
+      break;
     case 'Escape': case 'KeyP':
       if (S.mode === 'playing') pauseGame();
       else if (S.mode === 'paused') resumeGame();
@@ -1214,6 +1304,8 @@ function resumeGame() {
 }
 function quitToMenu() {
   S.mode = 'menu';
+  audio.midges(false);
+  audio.musicRate(1);
   pauseScreen.classList.add('hidden');
   overScreen.classList.add('hidden');
   hud.classList.remove('on');
@@ -1223,7 +1315,10 @@ function quitToMenu() {
 
 // ---------- game flow ----------
 function startGame() {
+  audio.unlock(); // needs a user gesture; every path here has one
   S.mode = 'playing';
+  S.musicRate = 1;
+  audio.musicRate(1);
   S.dist = 0; S.lane = 1;
   S.px = 0; S.py = 0; S.pz = 0; S.vy = 0;
   S.grounded = true; S.bogged = false;
@@ -1267,6 +1362,8 @@ function gameOver(cause) {
     (isBest ? `<div class="newBest">NEW BEST!</div>` : `<div>Best: ${S.best} m</div>`);
   overScreen.classList.remove('hidden');
   hud.classList.remove('on');
+  audio.midges(false);
+  audio.musicRate(1);
   track('over', m);
 }
 
@@ -1325,6 +1422,7 @@ function checkObstacles() {
         S.stumble = ob.kind === 'sheep' ? 1.0 : 0.7;
         S.shake = 0.35;
         S.pz = Math.min(CAUGHT_Z, S.pz + (ob.kind === 'sheep' ? 0.9 : 0.6));
+        audio.play(ob.kind === 'sheep' ? 'sheep' : 'oof', 0.9);
         showMsg(ob.kind === 'sheep' ? 'Baaa! 🐑' : 'Stubbed a boulder!', '', 1.2);
         spawnParticles(10, S.px, 0.4, S.pz, 2.5, 3, 0x8d8d88);
       }
@@ -1439,6 +1537,7 @@ function update(dt) {
       S.penalizedBog = curBog;
       S.pz += BOG_ENTRY_PENALTY;
       S.stuck = BOG_STUCK_TIME;
+      audio.play('splash', 0.9);
       showMsg('Bogged down! 💦', 'mash jump to hop free', 1.6);
     }
   }
@@ -1525,6 +1624,14 @@ function update(dt) {
   checkObstacles();
   checkPickups();
   updateMidges(dt);
+
+  // ----- audio state -----
+  audio.midges(S.midgeState === 'attack');
+  const wantRate = S.boost > 0 ? 1.18 : 1;
+  if (wantRate !== S.musicRate) {
+    S.musicRate = wantRate;
+    audio.musicRate(wantRate);
+  }
 
   // ----- player visuals -----
   const sink = S.bogged ? -0.14 : 0;

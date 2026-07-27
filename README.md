@@ -69,6 +69,16 @@ Caddy terminates TLS and gzips at **boghopper.evangriffiths.org**
 - **Boulders** and wandering **sheep** on the track cost you a stumble.
 - A cairn marks every 500 m. Best distance is kept in localStorage.
 
+## Sound credits
+
+- Music: **"Achaidh Cheide"** — Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0
+- Midge swarm: fly swarm loop, CC0 ([freesound #692840](https://freesound.org/s/692840/))
+- Sheep: public domain (Wikimedia Commons, "Sheep bleating")
+- Oof: CC0 ([freesound #528732](https://freesound.org/s/528732/))
+- Bog splash: CC0 ([freesound #506526](https://freesound.org/s/506526/))
+
+M mutes in-game; the game stays fully playable with sound files absent.
+
 ## Tech notes
 
 - Endless "conveyor belt" of 8 recycled 34 m terrain segments; one continuous
