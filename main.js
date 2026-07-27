@@ -1099,22 +1099,21 @@ const audio = (() => {
   function musicRate(r) {
     if (musicSrc) musicSrc.playbackRate.setTargetAtTime(r, ac.currentTime, 0.25);
   }
-  function midges(on) {
+  // The swarm loop runs continuously once created; `level` ramps its gain so
+  // the buzz swells from a faint whine (warn) through approach to full attack.
+  function midges(level) {
     if (!ac || !buffers.midges) return;
-    if (on && !midgeSrc) {
+    if (level > 0 && !midgeSrc) {
       midgeSrc = ac.createBufferSource();
       midgeSrc.buffer = buffers.midges;
       midgeSrc.loop = true;
       midgeGain = ac.createGain();
       midgeGain.gain.setValueAtTime(0.0001, ac.currentTime);
-      midgeGain.gain.exponentialRampToValueAtTime(0.5, ac.currentTime + 0.4);
       midgeSrc.connect(midgeGain).connect(master);
       midgeSrc.start();
-    } else if (!on && midgeSrc) {
-      const src = midgeSrc, g = midgeGain;
-      midgeSrc = null; midgeGain = null;
-      g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.12);
-      setTimeout(() => { try { src.stop(); } catch {} }, 600);
+    }
+    if (midgeGain) {
+      midgeGain.gain.setTargetAtTime(Math.max(level, 0.0001), ac.currentTime, 0.3);
     }
   }
   function toggleMute() {
@@ -1304,7 +1303,7 @@ function resumeGame() {
 }
 function quitToMenu() {
   S.mode = 'menu';
-  audio.midges(false);
+  audio.midges(0);
   audio.musicRate(1);
   pauseScreen.classList.add('hidden');
   overScreen.classList.add('hidden');
@@ -1362,7 +1361,7 @@ function gameOver(cause) {
     (isBest ? `<div class="newBest">NEW BEST!</div>` : `<div>Best: ${S.best} m</div>`);
   overScreen.classList.remove('hidden');
   hud.classList.remove('on');
-  audio.midges(false);
+  audio.midges(0);
   audio.musicRate(1);
   track('over', m);
 }
@@ -1625,8 +1624,8 @@ function update(dt) {
   checkPickups();
   updateMidges(dt);
 
-  // ----- audio state -----
-  audio.midges(S.midgeState === 'attack');
+  // ----- audio state: buzz swells as the swarm closes in -----
+  audio.midges({ warn: 0.08, incoming: 0.25, attack: 0.55, flee: 0.1 }[S.midgeState] || 0);
   const wantRate = S.boost > 0 ? 1.18 : 1;
   if (wantRate !== S.musicRate) {
     S.musicRate = wantRate;
