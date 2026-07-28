@@ -1,7 +1,4 @@
 boghopper.db
 boghopper.db-*
 .DS_Store
-# sound candidates awaiting approval — winners get trimmed + committed to sounds/
-sfx-preview/
-soundcheck.html
 __pycache__/
