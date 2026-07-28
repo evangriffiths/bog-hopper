@@ -688,9 +688,9 @@ function difficulty(d) {
     rockChance: smoothstep(60, 700, d) * 0.8,
     sheepChance: d > 250 ? 0.16 : 0,
     canChance: 0.15,
-    // generous while you learn, scarce once the speed ramps — at a flat rate
-    // fast players collect cakes quicker than they can eat them
-    cakeChance: 0.2 - smoothstep(300, 1500, d) * 0.13,
+    // scarce enough that a hoard never builds: skilled players were banking
+    // ~10 cakes early and riding out the fast game invulnerable
+    cakeChance: 0.13 - smoothstep(300, 1500, d) * 0.08,
   };
 }
 
@@ -1326,7 +1326,7 @@ function startGame() {
   S.stuck = 0; S.penalizedBog = null;
   S.stumble = 0; S.boost = 0;
   S.spray = 1; S.cakes = 0;
-  S.midgeState = 'idle'; S.midgeTimer = rand(30, 42);
+  S.midgeState = 'idle'; S.midgeTimer = rand(22, 32);
   S.time = 0; S.shake = 0;
   cairnCounter = 500;
   midges.visible = false;
@@ -1497,7 +1497,7 @@ function updateMidges(dt) {
       S.midgeCenter.z -= 10 * dt;
       if (S.midgeCenter.y > 8) {
         S.midgeState = 'idle';
-        S.midgeTimer = rand(24, 44);
+        S.midgeTimer = rand(18, 32);
         midges.visible = false;
       }
       break;
