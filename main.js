@@ -1054,11 +1054,15 @@ const S = {
 // playbackRate, and one-shots need overlap. Missing files must never break
 // the game (pure-static hosting stays playable, just silent).
 const audio = (() => {
-  let ac = null, master = null, musicSrc = null, midgeSrc = null, midgeGain = null;
+  let ac = null, master = null, midgeSrc = null, midgeGain = null;
+  let musicEl = null, musicTargetRate = 1;
   const buffers = {};
   let muted = localStorage.getItem('boghopper_muted') === '1';
+  // music ("Achaidh Cheide" — Kevin MacLeod, CC BY 4.0) streams via an <audio>
+  // element so play starts long before the 1.8 MB file finishes downloading —
+  // matters when a burst of new players shares the pipe. SFX are small and
+  // need precise triggering, so they stay as decoded buffers.
   const files = {
-    music: 'sounds/music.mp3',    // "Achaidh Cheide" — Kevin MacLeod, CC BY 4.0
     midges: 'sounds/midges.wav',  // fly swarm loop, CC0 (freesound #692840)
     sheep: 'sounds/sheep.mp3',    // public domain (Wikimedia Commons)
     oof: 'sounds/oof.mp3',        // CC0 (freesound #528732)
@@ -1089,17 +1093,27 @@ const audio = (() => {
     src.start();
   }
   function startMusic() {
-    if (!ac || !buffers.music || musicSrc) return;
-    musicSrc = ac.createBufferSource();
-    musicSrc.buffer = buffers.music;
-    musicSrc.loop = true;
+    if (!ac || musicEl) return;
+    musicEl = new Audio('sounds/music.mp3');
+    musicEl.loop = true;
+    musicEl.preload = 'auto';
+    // playbackRate normally preserves pitch; we WANT the frantic pitch-up
+    musicEl.preservesPitch = false;
+    const node = ac.createMediaElementSource(musicEl);
     const g = ac.createGain();
     g.gain.value = 0.32;
-    musicSrc.connect(g).connect(master);
-    musicSrc.start();
+    node.connect(g).connect(master);
+    musicEl.play().catch(() => {});
   }
   function musicRate(r) {
-    if (musicSrc) musicSrc.playbackRate.setTargetAtTime(r, ac.currentTime, 0.25);
+    musicTargetRate = r;
+  }
+  // smooth the tempo toward its target — called every frame
+  function tick(dt) {
+    if (musicEl && Math.abs(musicEl.playbackRate - musicTargetRate) > 0.001) {
+      const k = Math.min(1, dt * 4);
+      musicEl.playbackRate += (musicTargetRate - musicEl.playbackRate) * k;
+    }
   }
   // The swarm loop runs continuously once created; `level` ramps its gain so
   // the buzz swells from a faint whine (warn) through approach to full attack.
@@ -1127,12 +1141,13 @@ const audio = (() => {
   // browsers gate audio behind a user gesture — call from the start button
   async function unlock() {
     try {
-      await init();
+      const ready = init();   // creates the context synchronously
+      startMusic();           // element starts streaming straight away
+      await ready;
       if (ac.state === 'suspended') await ac.resume();
-      startMusic();
     } catch { /* silent */ }
   }
-  return { play, musicRate, midges, toggleMute, unlock };
+  return { play, musicRate, midges, toggleMute, unlock, tick };
 })();
 window.__audio = audio;
 
@@ -1699,6 +1714,7 @@ function frame(now) {
   last = now;
   update(dt);
   updateParticles(dt);
+  audio.tick(dt);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

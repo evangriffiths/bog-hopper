@@ -178,6 +178,16 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def end_headers(self):
+        # long-lived caching for heavy static assets: repeat visitors and
+        # back-navigations stop re-downloading megabytes during load spikes
+        path = urlparse(self.path).path
+        if path.startswith('/lib/'):
+            self.send_header('Cache-Control', 'public, max-age=31536000, immutable')
+        elif path.startswith('/sounds/'):
+            self.send_header('Cache-Control', 'public, max-age=86400')
+        super().end_headers()
+
     def do_GET(self):
         path = urlparse(self.path).path
         if path == '/dashboard':
