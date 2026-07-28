@@ -1326,7 +1326,7 @@ function startGame() {
   S.stuck = 0; S.penalizedBog = null;
   S.stumble = 0; S.boost = 0;
   S.spray = 1; S.cakes = 0;
-  S.midgeState = 'idle'; S.midgeTimer = rand(16, 26);
+  S.midgeState = 'idle'; S.midgeTimer = rand(12, 20);
   S.time = 0; S.shake = 0;
   cairnCounter = 500;
   midges.visible = false;
@@ -1497,7 +1497,7 @@ function updateMidges(dt) {
       S.midgeCenter.z -= 10 * dt;
       if (S.midgeCenter.y > 8) {
         S.midgeState = 'idle';
-        S.midgeTimer = rand(14, 26);
+        S.midgeTimer = rand(10, 18);
         midges.visible = false;
       }
       break;
